@@ -128,6 +128,14 @@ export interface SettingsBridge {
   setTheme: (theme: DesktopSettings['theme']) => void;
 }
 
+export type UpdateStatus =
+  { state: 'idle' } | { state: 'downloading'; version: string; percent: number } | { state: 'ready'; version: string };
+
+export interface UpdateBridge {
+  onStatus: (listener: (status: UpdateStatus) => void) => () => void;
+  install: () => void;
+}
+
 export type SearchType = 'track' | 'album' | 'artist' | 'album_track' | 'artist_album' | 'artist_top';
 
 export type SearchResultKind = 'track' | 'album' | 'artist';

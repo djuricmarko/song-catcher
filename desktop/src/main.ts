@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-import type { DesktopSettingsState, QueueTask, SaveSettingsResult } from '@song-catcher/shared';
+import type { DesktopSettingsState, QueueTask, SaveSettingsResult, UpdateStatus } from '@song-catcher/shared';
 import {
   app,
   BrowserWindow,
@@ -31,6 +31,7 @@ import {
 } from './settings.js';
 import { downloadYtDlp } from './tool-assets.js';
 import { builderPlatform, executableName, locateTools, searchDirectories } from './tools.js';
+import { installUpdate, watchForUpdates } from './updater.js';
 import {
   CONTENT_SECURITY_POLICY,
   createRendererRecovery,
@@ -69,6 +70,7 @@ let mainWindow: BrowserWindow | undefined;
 let settingsWindow: BrowserWindow | undefined;
 let settingsNotice: string | undefined;
 let quitConfirmed = false;
+let updateStatus: UpdateStatus = { state: 'idle' };
 
 const server = new EmbeddedServer(() => {
   if (quitConfirmed) {
@@ -135,6 +137,22 @@ async function pendingDownloads(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+async function confirmQuit(window: BrowserWindow, restart: boolean): Promise<boolean> {
+  const count = await pendingDownloads();
+  const stay =
+    count > 0 &&
+    dialog.showMessageBoxSync(window, {
+      type: 'question',
+      buttons: ['Keep downloading', restart ? 'Restart' : 'Quit'],
+      defaultId: 0,
+      cancelId: 0,
+      message: count === 1 ? '1 download is still in progress' : `${count} downloads are still in progress`,
+      detail: restart ? 'Restarting now stops them.' : 'Quitting now stops them.',
+    }) === 0;
+  quitConfirmed = !stay;
+  return quitConfirmed;
 }
 
 function openExternal(raw: string): void {
@@ -315,19 +333,8 @@ function showMainWindow(origin: string, withSettings: boolean): void {
       return;
     }
     event.preventDefault();
-    void pendingDownloads().then((count) => {
-      const stay =
-        count > 0 &&
-        dialog.showMessageBoxSync(window, {
-          type: 'question',
-          buttons: ['Keep downloading', 'Quit'],
-          defaultId: 0,
-          cancelId: 0,
-          message: count === 1 ? '1 download is still in progress' : `${count} downloads are still in progress`,
-          detail: 'Quitting now stops them.',
-        }) === 0;
-      if (!stay) {
-        quitConfirmed = true;
+    void confirmQuit(window, false).then((confirmed) => {
+      if (confirmed) {
         app.quit();
       }
     });
@@ -512,6 +519,22 @@ function registerSettingsIpc(): void {
     });
   });
 
+  ipcMain.handle('app:update-status', (event): UpdateStatus | undefined =>
+    event.sender === mainWindow?.webContents ? updateStatus : undefined,
+  );
+
+  ipcMain.on('app:install-update', (event) => {
+    const window = mainWindow;
+    if (event.sender !== window?.webContents || updateStatus.state !== 'ready') {
+      return;
+    }
+    void confirmQuit(window, true).then((confirmed) => {
+      if (confirmed) {
+        installUpdate();
+      }
+    });
+  });
+
   ipcMain.on('settings:close', (event) => {
     if (event.sender === settingsWindow?.webContents) {
       settingsWindow.close();
@@ -653,6 +676,12 @@ if (app.requestSingleInstanceLock()) {
       BrowserWindow.getAllWindows().forEach(syncAppearance);
     });
     Menu.setApplicationMenu(buildMenu());
+    if (process.platform === 'win32' && app.isPackaged) {
+      watchForUpdates((status) => {
+        updateStatus = status;
+        mainWindow?.webContents.send('app:update-status', status);
+      });
+    }
     await launch();
   });
 } else {

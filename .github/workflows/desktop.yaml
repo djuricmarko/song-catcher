@@ -44,6 +44,8 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*.tar.gz
             desktop/release/*.exe
+            desktop/release/*.exe.blockmap
+            desktop/release/latest.yml
             desktop/release/*.dmg
             desktop/release/*.zip
 

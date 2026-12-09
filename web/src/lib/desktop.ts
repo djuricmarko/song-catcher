@@ -1,10 +1,11 @@
-import type { SettingsBridge } from '@song-catcher/shared';
+import type { SettingsBridge, UpdateBridge } from '@song-catcher/shared';
 
 export interface DesktopApp {
   platform: string;
   settings: SettingsBridge;
   onOpenSettings: (listener: () => void) => () => void;
   showMenu?: (x: number, y: number) => void;
+  updates?: UpdateBridge;
 }
 
 declare global {

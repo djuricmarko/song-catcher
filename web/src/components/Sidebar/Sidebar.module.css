@@ -166,6 +166,22 @@
   border-radius: var(--radius-full);
   background-color: var(--surface);
   color: var(--ink);
+  transition: opacity var(--dur) var(--ease);
+}
+
+button.update:hover {
+  opacity: 0.8;
+}
+
+.updatePending {
+  color: var(--ink-muted);
+  animation: update-pulse 1.6s var(--ease) infinite;
+}
+
+@keyframes update-pulse {
+  50% {
+    opacity: 0.4;
+  }
 }
 
 .menuPositioner {
