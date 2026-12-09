@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import type { UpdateBridge, UpdateStatus } from '@song-catcher/shared';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
 import type { AppBridge } from './bridge.js';
 import { settingsIpc } from './settings-ipc.js';
@@ -14,6 +15,26 @@ ipcRenderer.on('app:open-settings', () => {
   });
 });
 
+const updates: UpdateBridge = {
+  onStatus: (listener) => {
+    const forward = (_event: IpcRendererEvent, status: UpdateStatus) => {
+      listener(status);
+    };
+    ipcRenderer.on('app:update-status', forward);
+    void ipcRenderer.invoke('app:update-status').then((status: UpdateStatus | undefined) => {
+      if (status) {
+        listener(status);
+      }
+    });
+    return () => {
+      ipcRenderer.off('app:update-status', forward);
+    };
+  },
+  install: () => {
+    ipcRenderer.send('app:install-update');
+  },
+};
+
 const bridge: AppBridge = {
   platform: process.platform,
   settings: settingsIpc,
@@ -27,6 +48,7 @@ const bridge: AppBridge = {
       openSettingsListeners.delete(listener);
     };
   },
+  ...(process.platform === 'win32' ? { updates } : {}),
   ...(process.platform === 'darwin'
     ? {}
     : {

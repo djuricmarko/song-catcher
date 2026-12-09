@@ -1,7 +1,10 @@
 appId: io.github.djuricmarko.song-catcher
 productName: Song Catcher
 artifactName: song-catcher-${version}-${os}-${arch}.${ext}
-publish: null
+publish:
+  provider: github
+  owner: djuricmarko
+  repo: song-catcher
 
 toolsets:
   appimage: 1.0.3

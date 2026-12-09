@@ -17,7 +17,9 @@ import { useState } from 'react';
 import type { QueueTask, TaskSource, TaskState } from '@song-catcher/shared';
 
 import { useQueue } from '../../hooks/useQueue';
+import { useUpdateStatus } from '../../hooks/useUpdateStatus';
 import { cn } from '../../lib/cn';
+import { desktopApp } from '../../lib/desktop';
 import { QueueItem } from '../QueueItem';
 import { SOURCE_NAMES } from '../SourceLogo';
 import { SourcePicker } from '../SourcePicker';
@@ -34,6 +36,35 @@ function matches(task: QueueTask, source: SourceFilter, needle: string): boolean
   return (
     (source === 'all' || task.source === source) &&
     `${task.title} ${task.subtitle ?? ''}`.toLowerCase().includes(needle)
+  );
+}
+
+function UpdateButton() {
+  const status = useUpdateStatus();
+  if (status.state === 'idle') {
+    return null;
+  }
+  if (status.state === 'downloading') {
+    const label = `Downloading version ${status.version} (${status.percent}%)`;
+    return (
+      <span className={cn(styles.update, styles.updatePending)} role="status" aria-label={label} title={label}>
+        <CircleArrowUp size={14} strokeWidth={1.75} aria-hidden />
+      </span>
+    );
+  }
+  const label = `Restart to update to version ${status.version}`;
+  return (
+    <button
+      type="button"
+      className={styles.update}
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        desktopApp()?.updates?.install();
+      }}
+    >
+      <CircleArrowUp size={14} strokeWidth={1.75} aria-hidden />
+    </button>
   );
 }
 
@@ -210,9 +241,7 @@ export function Sidebar({ onCollapse, onOpenDialog }: SidebarProps) {
             </button>
           ))}
         </div>
-        <span className={styles.update} aria-hidden>
-          <CircleArrowUp size={14} strokeWidth={1.75} />
-        </span>
+        <UpdateButton />
       </div>
 
       <SourcePicker open={pickerOpen} onOpenChange={setPickerOpen} />
