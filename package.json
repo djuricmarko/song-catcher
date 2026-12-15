@@ -35,5 +35,15 @@
     "prettier": "^3.9.10",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.0"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "css-what": "^8.1.0",
+    "app-builder-lib": {
+      "minimatch": "^11.0.8"
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
